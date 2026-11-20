@@ -123,143 +123,32 @@ Cela limite les conflits Git et rend chacun capable de présenter sa partie lors
 
 ---
 
-## 4. Relecture croisée des Pull Requests
+## 4. Dépendances et planning
 
-Chaque PR est relue par **un autre membre** avant fusion dans `main` (rotation) :
+**Chemin critique** : socle → authentification → bateaux → sorties → réservations → recette.
+Pour ne pas se bloquer, chacun code **contre la spécification OAS** et les **données de seed** dès qu'elles existent.
 
-```mermaid
-flowchart LR
-    Q["Quentin"] -- "relit les PR de" --> J["Jean-Baptiste"]
-    J -- "relit les PR de" --> A["Adrien"]
-    A -- "relit les PR de" --> Q
-```
+| Période | Quentin | Adrien | Jean-Baptiste |
+|---|---|---|---|
+| 20/11 → 06/12/2026 | CDC, questions, dépôt, conventions, codes d'erreurs | CDC, choix de la stack, modèle de données | CDC, choix de la stack, modèle de données |
+| 01/12 → 20/12/2026 | OAS `auth` + `users` | OAS `boats` + `logbook` | OAS `trips` + `bookings`, consolidation et lint OAS |
+| 07/12/2026 → 10/01/2027 | Socle, HTTPS, erreurs, pagination | BDD, migrations, seed, Docker | Intégration continue |
+| 04/01 → 17/01/2027 | **Authentification JWT** | — | — |
+| 11/01 → 01/02/2027 | Users CRUD et filtres | **Boats CRUD, BF27, bounding box** | — |
+| 18/01 → 21/02/2027 | Anonymisation RGPD, sécurité | Carnet de pêche | **Trips (créneaux, BF26)** puis **Bookings (places, prix)** |
+| 22/02 → 12/03/2027 | Présentation PPT | Performance, tests de charge, données de démo | Documentation API, scénarios de recette |
+| 14/03/2027 | Gel du code | Gel du code | Gel du code |
+| 15/03 → 18/03/2027 | Répétitions | Répétitions | Répétitions |
+| **19/03/2027** | **Soutenance et rendu** | | |
 
----
-
-## 5. Dépendances entre tâches
-
-Chemin critique : **socle → auth → bateaux → sorties → réservations → recette**.
-Pour ne pas bloquer, chacun code **contre la spécification OAS** et les **données de seed** dès qu'elles existent.
-
-```mermaid
-flowchart LR
-    subgraph L0["Lot 0 — Cadrage"]
-        T01["T01 CDC"] --> T03["T03 Stack"]
-        T01 --> T05["T05 Modèle de données"]
-        T03 --> T04["T04 Dépôt GitHub"]
-    end
-
-    subgraph L1["Lot 1 — Conception"]
-        T10["T10 Conventions REST"] --> T11["T11 Codes d'erreurs"]
-        T10 --> T12["T12 OAS users"]
-        T10 --> T13["T13 OAS boats + logbook"]
-        T10 --> T14["T14 OAS trips + bookings"]
-        T12 --> T15["T15 Consolidation OAS"]
-        T13 --> T15
-        T14 --> T15
-    end
-
-    subgraph L2["Lot 2 — Socle"]
-        T20["T20 Squelette"] --> T21["T21 BDD"]
-        T20 --> T22["T22 HTTPS"]
-        T20 --> T23["T23 Erreurs + validation"]
-        T20 --> T25["T25 Docker"]
-        T20 --> T26["T26 CI"]
-        T20 --> T27["T27 Pagination / filtres"]
-        T21 --> T24["T24 Auth JWT"]
-    end
-
-    subgraph L3["Lot 3 — Ressources"]
-        T30["T30-T32 Users + RGPD"]
-        T40["T40-T43 Boats"]
-        T70["T70-T71 Logbook"]
-        T50["T50-T53 Trips"]
-        T60["T60-T62 Bookings"]
-    end
-
-    subgraph L45["Lots 4 et 5 — Qualité et livrables"]
-        T82["T82-T83 Perf et charge"]
-        T90["T90 Doc API"]
-        T91["T91 Recette"]
-        T93["T93-T94 Soutenance"]
-    end
-
-    T05 --> T10
-    T04 --> T20
-    T05 --> T21
-    T11 --> T23
-    T24 --> T30
-    T24 --> T40
-    T24 --> T70
-    T40 --> T50
-    T50 --> T60
-    T27 --> T30 & T40 & T50 & T60
-    T15 --> T90
-    T30 & T40 & T50 & T60 & T70 --> T82
-    T30 & T40 & T50 & T60 & T70 --> T91
-    T91 --> T93
-```
+Jalons : spécification OAS v1 figée le 20/12/2026 · socle + auth le 17/01/2027 · toutes les ressources le 21/02/2027.
 
 ---
 
-## 6. Planning prévisionnel
-
-Hypothèses : ~5 mois, 8 séances TD (dates sur Moodle), coupure des fêtes allégée, **gel du code le 14/03/2027**.
-
-```mermaid
-gantt
-    title Projet Fisher Fans — planning prévisionnel
-    dateFormat YYYY-MM-DD
-    axisFormat %d/%m
-
-    section Jalons
-    Lancement du projet                 :milestone, j0, 2026-11-20, 0d
-    Spécification OAS v1 figée          :milestone, j1, 2026-12-20, 0d
-    Socle + auth opérationnels          :milestone, j2, 2027-01-17, 0d
-    Toutes les ressources livrées       :milestone, j3, 2027-02-21, 0d
-    Gel du code                         :milestone, j4, 2027-03-14, 0d
-    Soutenance et rendu                 :crit, milestone, j5, 2027-03-19, 0d
-
-    section Tous
-    Cahier des charges et questions     :done, a1, 2026-11-20, 7d
-    Choix de la stack et modèle         :a2, 2026-11-25, 7d
-    Tests de ses ressources             :a3, 2027-01-11, 2027-03-07
-    Répétitions de la soutenance        :a4, 2027-03-15, 2027-03-18
-
-    section Quentin
-    Dépôt, conventions, codes d'erreurs :q1, 2026-11-27, 2026-12-06
-    OAS auth et users                   :q2, 2026-12-01, 2026-12-15
-    Socle, HTTPS, erreurs, pagination   :q3, 2026-12-07, 2027-01-03
-    Authentification JWT                :crit, q4, 2027-01-04, 2027-01-17
-    Users CRUD et filtres               :q5, 2027-01-18, 2027-02-01
-    Anonymisation RGPD                  :q6, 2027-02-01, 2027-02-14
-    Sécurité OWASP                      :q7, 2027-02-15, 2027-02-24
-    Présentation PPT                    :q8, 2027-03-01, 2027-03-14
-
-    section Adrien
-    OAS boats et logbook                :ad1, 2026-12-01, 2026-12-15
-    BDD, migrations, seed               :ad2, 2026-12-07, 2027-01-03
-    Docker compose                      :ad3, 2026-12-14, 2027-01-03
-    Boats CRUD, BF27, bbox              :crit, ad4, 2027-01-11, 2027-02-01
-    Carnet de pêche                     :ad5, 2027-02-01, 2027-02-21
-    Performance et tests de charge      :ad6, 2027-02-22, 2027-03-08
-    Données de démonstration            :ad7, 2027-03-01, 2027-03-10
-
-    section Jean-Baptiste
-    OAS trips et bookings               :jb1, 2026-12-01, 2026-12-15
-    Consolidation et lint OAS           :jb2, 2026-12-14, 2026-12-20
-    Intégration continue                :jb3, 2026-12-21, 2027-01-10
-    Trips CRUD, créneaux, BF26          :crit, jb4, 2027-01-18, 2027-02-08
-    Bookings, places, prix              :crit, jb5, 2027-02-08, 2027-02-21
-    Documentation API                   :jb6, 2027-02-22, 2027-03-07
-    Scénarios de recette                :jb7, 2027-02-22, 2027-03-12
-```
-
----
-
-## 7. Organisation au quotidien
+## 5. Organisation au quotidien
 
 - **Suivi** : tableau GitHub Projects (colonnes *À faire / En cours / En revue / Terminé*), une issue par tâche `Txx`.
+- **Relecture croisée** : chaque PR est relue par un autre membre avant fusion (Quentin → JB → Adrien → Quentin).
 - **Branches** : `main` protégée ; `feature/T40-boats-crud`, `fix/…` ; fusion uniquement par PR relue + CI verte.
 - **Commits** : Conventional Commits (`feat(boats): add bounding box filter`).
 - **Point d'équipe** : à chaque séance TD (avancement, blocages, prochaines tâches) + point court hebdomadaire hors séance.

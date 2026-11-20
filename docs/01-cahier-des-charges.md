@@ -24,7 +24,7 @@
 14. [Décisions techniques à prendre en équipe](#14-décisions-techniques-à-prendre-en-équipe)
 
 Documents liés :
-- [02 — Diagrammes Mermaid (classes, ER, séquences, architecture)](02-diagrammes.md)
+- [02 — Diagramme de classes](02-diagrammes.md)
 - [03 — Répartition des tâches et planning](03-repartition-des-taches.md)
 - [04 — Questions à poser au client](04-questions.md)
 
@@ -76,27 +76,28 @@ Objectifs pédagogiques :
 ```mermaid
 flowchart LR
     V(["👤 Visiteur"])
+    U(["👤 Utilisateur connecté"])
     P(["👤 Particulier"])
     PRO(["👤 Professionnel<br/>(loueur / guide)"])
+    P -. "est un" .-> U
+    PRO -. "est un" .-> U
 
     subgraph FF["API Fisher Fans /api/v1"]
-        UC1["S'inscrire (BF3)"]
-        UC2["Se connecter (BF1)"]
-        UC3["Gérer son profil (BF13, BF8)"]
-        UC4["Rechercher utilisateurs (BF20)"]
-        UC5["Déclarer / gérer un bateau (BF4, BF9, BF14, BF27)"]
-        UC6["Rechercher des bateaux / zone géo (BF21, BF24)"]
-        UC7["Proposer / gérer une sortie (BF5, BF10, BF15, BF26)"]
-        UC8["Rechercher des sorties (BF22)"]
-        UC9["Réserver / gérer une réservation (BF6, BF11, BF17, BF23)"]
-        UC10["Tenir son carnet de pêche (BF7, BF12, BF16, BF18)"]
-        UC11["Consulter ses listes (BF19)"]
+        UC1(["S'inscrire — BF3"])
+        UC2(["Se connecter — BF1"])
+        UC3(["Gérer son profil — BF8, BF13"])
+        UC4(["Rechercher des utilisateurs — BF20"])
+        UC5(["Gérer ses bateaux — BF4, BF9, BF14, BF27"])
+        UC6(["Rechercher des bateaux, zone géo — BF21, BF24"])
+        UC7(["Gérer ses sorties — BF5, BF10, BF15, BF26"])
+        UC8(["Rechercher des sorties — BF22"])
+        UC9(["Gérer ses réservations — BF6, BF11, BF17, BF23"])
+        UC10(["Tenir son carnet de pêche — BF7, BF12, BF16, BF18"])
+        UC11(["Consulter ses listes — BF19"])
     end
 
-    V --> UC1
-    V --> UC2
-    P --> UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11
-    PRO --> UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11
+    V --> UC1 & UC2
+    U --> UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11
 ```
 
 ## 4. Livrables, jalons et évaluation
@@ -181,7 +182,7 @@ Légende priorité : **P1** = indispensable au fonctionnement, **P2** = requis p
 ## 7. Dictionnaire des données
 
 Les identifiants techniques sont des **UUID**. Les noms de champs de l'API sont en anglais (camelCase) ;
-la correspondance avec les termes du CDC est donnée ci-dessous. Les diagrammes sont dans [02-diagrammes.md](02-diagrammes.md).
+la correspondance avec les termes du CDC est donnée ci-dessous. Le diagramme de classes est dans [02-diagrammes.md](02-diagrammes.md).
 
 ### 7.1 Utilisateur — `User` (Annexe 1)
 
@@ -384,7 +385,7 @@ Estimation en **jours-personne (j)**. La répartition détaillée est dans [03-r
 | T02 | Envoi des questions au client et intégration des réponses | — | T01 | 0,5 |
 | T03 | Choix de la stack technique (langage, framework, BDD, ORM, tests) | — | T01 | 0,5 |
 | T04 | Initialisation du dépôt GitHub, conventions (branches, commits, PR, revue), tableau GitHub Projects | L1 | T03 | 0,5 |
-| T05 | Modélisation des données (diagramme de classes, modèle ER) | BF2 | T01 | 1 |
+| T05 | Modélisation des données (diagramme de classes) | BF2 | T01 | 1 |
 
 ### Lot 1 — Conception de l'API (design-first)
 

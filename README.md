@@ -12,25 +12,11 @@ Ce dépôt accueille les **Web Services** (API REST) de l'application, leur spé
 
 | Document | Contenu |
 |---|---|
-| [01 — Cahier des charges](docs/01-cahier-des-charges.md) | Contexte, exigences BF/BN interprétées, dictionnaire des données, conventions, endpoints, codes d'erreurs, identification des tâches |
-| [02 — Diagrammes](docs/02-diagrammes.md) | Diagramme de classes, modèle ER, arborescence REST, architecture, diagrammes de séquence (Mermaid) |
-| [03 — Répartition des tâches](docs/03-repartition-des-taches.md) | Rôles, affectation des tâches, dépendances, planning (Gantt) |
+| [Cahier des charges (PDF)](docs/cahier-des-charges.pdf) | Version PDF regroupant les 4 documents ci-dessous |
+| [01 — Cahier des charges](docs/01-cahier-des-charges.md) | Contexte, diagramme de cas d'utilisation, exigences BF/BN interprétées, dictionnaire des données, conventions, endpoints, codes d'erreurs, identification des tâches |
+| [02 — Diagramme de classes](docs/02-diagrammes.md) | Relations entre les ressources (Mermaid) et règles métier portées par le modèle |
+| [03 — Répartition des tâches](docs/03-repartition-des-taches.md) | Rôles, affectation des tâches, planning |
 | [04 — Questions au client](docs/04-questions.md) | Points flous du sujet et hypothèses par défaut |
-
-## Aperçu du modèle
-
-```mermaid
-classDiagram
-    direction LR
-    User "1" --> "0..*" Boat : possède
-    User "1" --> "0..*" Trip : organise
-    User "1" --> "0..*" Booking : réserve
-    User "1" --> "0..1" Logbook : tient
-    Logbook "1" *-- "0..*" LogbookPage : contient
-    Trip "0..*" --> "1" Boat : utilise
-    Trip "1" *-- "1..*" TripSlot : se déroule sur
-    Booking "0..*" --> "1" Trip : concerne
-```
 
 ## Livrables attendus
 
