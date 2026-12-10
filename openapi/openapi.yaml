@@ -1,0 +1,1525 @@
+openapi: 3.2.0
+
+info:
+  title: API Fisher Fans
+  summary: Web Services de l'application mobile Fisher Fans, le « BlaBlaCar des pêcheurs en mer ».
+  description: |
+    API REST privée de l'application Fisher Fans : partage de places sur des bateaux pour des sorties pêche,
+    réservation et gestion d'un carnet de pêche.
+
+    - Toutes les routes exigent un jeton JWT (`Authorization: Bearer <accessToken>`), sauf l'inscription,
+      la connexion et le renouvellement du jeton (BF1).
+    - Les réponses sont en JSON (BN4) ; les erreurs suivent la RFC 9457 (`application/problem+json`)
+      avec un code métier `FF-<DOMAINE>-<NNN>` (BF25).
+    - Les listes sont paginées (`page`, `pageSize`) et triables (`sort`) ; les filtres se combinent en ET.
+  version: 1.0.0
+  contact:
+    name: Équipe Fisher Fans — Quentin, Adrien, Jean-Baptiste
+
+servers:
+  - url: https://localhost:8443/api/v1
+    description: Serveur local HTTPS (BN2, BN3), version 1 de l'API (BN1)
+
+tags:
+  - name: auth
+    description: Authentification des utilisateurs (BF1)
+  - name: users
+    description: Utilisateurs de l'application (BF3, BF8, BF13, BF19, BF20)
+  - name: boats
+    description: Bateaux (BF4, BF9, BF14, BF21, BF24, BF27)
+  - name: trips
+    description: Sorties pêche (BF5, BF10, BF15, BF22, BF26)
+  - name: bookings
+    description: Réservations de places sur une sortie (BF6, BF11, BF17, BF23)
+  - name: logbook
+    description: Carnet de pêche et ses pages (BF7, BF12, BF16, BF18)
+
+security:
+  - bearerAuth: []
+
+paths:
+
+  # ---------------------------------------------------------------- auth
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Se connecter et obtenir un jeton d'accès
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Connexion réussie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshToken
+      summary: Renouveler le jeton d'accès à partir du jeton de rafraîchissement
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: Nouveaux jetons émis (l'ancien jeton de rafraîchissement est révoqué)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Se déconnecter (révoque le jeton de rafraîchissement)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '204':
+          description: Déconnexion effectuée
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ---------------------------------------------------------------- users
+  /users:
+    post:
+      tags: [users]
+      operationId: createUser
+      summary: Créer un utilisateur (inscription) — BF3
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: Utilisateur créé
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: Lister les utilisateurs, filtrés sur n'importe quel sous-ensemble de leurs caractéristiques — BF20
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/sort'
+        - name: lastName
+          in: query
+          description: Nom (recherche partielle, insensible à la casse)
+          schema: { type: string }
+        - name: firstName
+          in: query
+          description: Prénom (recherche partielle, insensible à la casse)
+          schema: { type: string }
+        - name: birthDateMin
+          in: query
+          description: Date de naissance minimale (incluse)
+          schema: { type: string, format: date }
+        - name: birthDateMax
+          in: query
+          description: Date de naissance maximale (incluse)
+          schema: { type: string, format: date }
+        - name: email
+          in: query
+          schema: { type: string, format: email }
+        - name: phone
+          in: query
+          schema: { type: string }
+        - name: address
+          in: query
+          description: Adresse (recherche partielle)
+          schema: { type: string }
+        - name: postalCode
+          in: query
+          schema: { type: string }
+        - name: city
+          in: query
+          description: Ville (recherche partielle, insensible à la casse)
+          schema: { type: string }
+        - name: spokenLanguages
+          in: query
+          description: Langues parlées (codes ISO 639-1) ; l'utilisateur doit parler toutes les langues indiquées
+          style: form
+          explode: false
+          schema:
+            type: array
+            items: { type: string, pattern: '^[a-z]{2}$' }
+        - name: boatLicenseNumber
+          in: query
+          schema: { type: string, pattern: '^[0-9]{8}$' }
+        - name: insuranceNumber
+          in: query
+          schema: { type: string, pattern: '^[A-Za-z0-9]{12}$' }
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/UserStatus'
+        - name: companyName
+          in: query
+          description: Nom de la société (recherche partielle)
+          schema: { type: string }
+        - name: activityType
+          in: query
+          schema:
+            $ref: '#/components/schemas/ActivityType'
+        - name: siret
+          in: query
+          schema: { type: string, pattern: '^[0-9]{14}$' }
+        - name: rcNumber
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Page d'utilisateurs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /users/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/userId'
+    get:
+      tags: [users]
+      operationId: getUser
+      summary: Consulter un utilisateur
+      responses:
+        '200':
+          description: Utilisateur
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
+    patch:
+      tags: [users]
+      operationId: updateUser
+      summary: Modifier un utilisateur (propriétaire uniquement) — BF13
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: Utilisateur modifié
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+    delete:
+      tags: [users]
+      operationId: deleteUser
+      summary: Supprimer un utilisateur — BF8 (données personnelles anonymisées, BN6)
+      responses:
+        '204':
+          description: Compte supprimé et données personnelles anonymisées
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{userId}/boats:
+    parameters:
+      - $ref: '#/components/parameters/userId'
+    get:
+      tags: [users, boats]
+      operationId: listUserBoats
+      summary: Lister les bateaux d'un utilisateur — BF19
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/sort'
+      responses:
+        '200':
+          description: Page de bateaux
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoatList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{userId}/trips:
+    parameters:
+      - $ref: '#/components/parameters/userId'
+    get:
+      tags: [users, trips]
+      operationId: listUserTrips
+      summary: Lister les sorties organisées par un utilisateur — BF19
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/sort'
+      responses:
+        '200':
+          description: Page de sorties
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{userId}/bookings:
+    parameters:
+      - $ref: '#/components/parameters/userId'
+    get:
+      tags: [users, bookings]
+      operationId: listUserBookings
+      summary: Lister les réservations d'un utilisateur (propriétaire uniquement) — BF19
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/sort'
+      responses:
+        '200':
+          description: Page de réservations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ---------------------------------------------------------------- logbook
+  /users/{userId}/logbook:
+    parameters:
+      - $ref: '#/components/parameters/userId'
+    post:
+      tags: [logbook]
+      operationId: createLogbook
+      summary: Créer le carnet de pêche d'un utilisateur — BF7
+      responses:
+        '201':
+          description: Carnet créé
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Logbook'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags: [logbook]
+      operationId: getLogbook
+      summary: Consulter le carnet de pêche d'un utilisateur
+      responses:
+        '200':
+          description: Carnet de pêche
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Logbook'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{userId}/logbook/pages:
+    parameters:
+      - $ref: '#/components/parameters/userId'
+    get:
+      tags: [logbook]
+      operationId: listLogbookPages
+      summary: Lister les pages du carnet de pêche d'un utilisateur — BF19
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/sort'
+      responses:
+        '200':
+          description: Page de pages de carnet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogbookPageList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [logbook]
+      operationId: createLogbookPage
+      summary: Ajouter une page au carnet de pêche
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogbookPageCreate'
+      responses:
+        '201':
+          description: Page créée
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogbookPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [logbook]
+      operationId: deleteLogbookPages
+      summary: Supprimer plusieurs pages du carnet de pêche — BF12
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          description: Identifiants des pages à supprimer, séparés par des virgules
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            items: { type: string, format: uuid }
+      responses:
+        '204':
+          description: Pages supprimées
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{userId}/logbook/pages/{pageId}:
+    parameters:
+      - $ref: '#/components/parameters/userId'
+      - $ref: '#/components/parameters/pageId'
+    get:
+      tags: [logbook]
+      operationId: getLogbookPage
+      summary: Consulter une page du carnet de pêche
+      responses:
+        '200':
+          description: Page du carnet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogbookPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [logbook]
+      operationId: updateLogbookPage
+      summary: Modifier une page donnée du carnet d'un utilisateur donné — BF16, BF18
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogbookPageFields'
+      responses:
+        '200':
+          description: Page modifiée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogbookPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [logbook]
+      operationId: deleteLogbookPage
+      summary: Supprimer une page du carnet de pêche — BF12
+      responses:
+        '204':
+          description: Page supprimée
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ---------------------------------------------------------------- boats
+  /boats:
+    post:
+      tags: [boats]
+      operationId: createBoat
+      summary: Créer un bateau — BF4 (refusé sans numéro de permis dans le profil, BF27)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BoatCreate'
+      responses:
+        '201':
+          description: Bateau créé, appartenant à l'utilisateur authentifié
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Boat'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    get:
+      tags: [boats]
+      operationId: listBoats
+      summary: Lister les bateaux filtrés (BF21) et/ou situés dans une zone géographique (BF24)
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/sort'
+        - name: bbox
+          in: query
+          description: |
+            Zone géographique (« bounding box ») sur les coordonnées du port d'attache :
+            `latMin,lonMin,latMax,lonMax` en degrés décimaux.
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 4
+            maxItems: 4
+            items: { type: number }
+        - name: name
+          in: query
+          description: Nom (recherche partielle)
+          schema: { type: string }
+        - name: description
+          in: query
+          description: Description (recherche partielle)
+          schema: { type: string }
+        - name: brand
+          in: query
+          schema: { type: string }
+        - name: manufactureYearMin
+          in: query
+          schema: { type: integer }
+        - name: manufactureYearMax
+          in: query
+          schema: { type: integer }
+        - name: requiredLicense
+          in: query
+          schema:
+            $ref: '#/components/schemas/LicenseType'
+        - name: boatType
+          in: query
+          schema:
+            $ref: '#/components/schemas/BoatType'
+        - name: equipments
+          in: query
+          description: Équipements ; le bateau doit posséder tous les équipements indiqués
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/Equipment'
+        - name: depositAmountMin
+          in: query
+          schema: { type: number, minimum: 0 }
+        - name: depositAmountMax
+          in: query
+          schema: { type: number, minimum: 0 }
+        - name: maxCapacityMin
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: maxCapacityMax
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: berthsMin
+          in: query
+          schema: { type: integer, minimum: 0 }
+        - name: berthsMax
+          in: query
+          schema: { type: integer, minimum: 0 }
+        - name: homePort
+          in: query
+          description: Port d'attache (recherche partielle)
+          schema: { type: string }
+        - name: engineType
+          in: query
+          schema:
+            $ref: '#/components/schemas/EngineType'
+        - name: enginePowerMin
+          in: query
+          schema: { type: integer, minimum: 0 }
+        - name: enginePowerMax
+          in: query
+          schema: { type: integer, minimum: 0 }
+        - name: ownerId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Page de bateaux
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoatList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /boats/{boatId}:
+    parameters:
+      - $ref: '#/components/parameters/boatId'
+    get:
+      tags: [boats]
+      operationId: getBoat
+      summary: Consulter un bateau
+      responses:
+        '200':
+          description: Bateau
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Boat'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [boats]
+      operationId: updateBoat
+      summary: Modifier un bateau (propriétaire uniquement) — BF14
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BoatFields'
+      responses:
+        '200':
+          description: Bateau modifié
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Boat'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [boats]
+      operationId: deleteBoat
+      summary: Supprimer un bateau (propriétaire uniquement) — BF9
+      responses:
+        '204':
+          description: Bateau supprimé
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  # ---------------------------------------------------------------- trips
+  /trips:
+    post:
+      tags: [trips]
+      operationId: createTrip
+      summary: Créer une sortie pêche — BF5 (refusé si l'utilisateur ne possède pas de bateau, BF26)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripCreate'
+      responses:
+        '201':
+          description: Sortie créée, organisée par l'utilisateur authentifié
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+    get:
+      tags: [trips]
+      operationId: listTrips
+      summary: Lister les sorties, filtrées sur n'importe quel sous-ensemble de leurs caractéristiques — BF22
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/sort'
+        - name: title
+          in: query
+          description: Titre (recherche partielle)
+          schema: { type: string }
+        - name: practicalInfo
+          in: query
+          description: Informations pratiques (recherche partielle)
+          schema: { type: string }
+        - name: tripType
+          in: query
+          schema:
+            $ref: '#/components/schemas/TripType'
+        - name: priceType
+          in: query
+          schema:
+            $ref: '#/components/schemas/PriceType'
+        - name: dateFrom
+          in: query
+          description: Sorties ayant au moins un créneau se terminant à partir de cette date
+          schema: { type: string, format: date }
+        - name: dateTo
+          in: query
+          description: Sorties ayant au moins un créneau commençant au plus tard à cette date
+          schema: { type: string, format: date }
+        - name: passengerCountMin
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: passengerCountMax
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: priceMin
+          in: query
+          schema: { type: number, minimum: 0 }
+        - name: priceMax
+          in: query
+          schema: { type: number, minimum: 0 }
+        - name: organizerId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: boatId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Page de sorties
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /trips/{tripId}:
+    parameters:
+      - $ref: '#/components/parameters/tripId'
+    get:
+      tags: [trips]
+      operationId: getTrip
+      summary: Consulter une sortie
+      responses:
+        '200':
+          description: Sortie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [trips]
+      operationId: updateTrip
+      summary: Modifier une sortie (organisateur uniquement) — BF15
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripFields'
+      responses:
+        '200':
+          description: Sortie modifiée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+    delete:
+      tags: [trips]
+      operationId: deleteTrip
+      summary: Supprimer une sortie (organisateur uniquement) — BF10
+      responses:
+        '204':
+          description: Sortie supprimée
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  # ---------------------------------------------------------------- bookings
+  /bookings:
+    post:
+      tags: [bookings]
+      operationId: createBooking
+      summary: Réserver des places sur une sortie — BF6 (prix total calculé par l'API)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingCreate'
+      responses:
+        '201':
+          description: Réservation créée
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+    get:
+      tags: [bookings]
+      operationId: listBookings
+      summary: Lister les réservations, filtrées sur n'importe quel sous-ensemble de leurs caractéristiques — BF23
+      description: Ne renvoie que les réservations de l'utilisateur authentifié et celles des sorties qu'il organise.
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/sort'
+        - name: tripId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: userId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: dateFrom
+          in: query
+          description: Date retenue minimale (incluse)
+          schema: { type: string, format: date }
+        - name: dateTo
+          in: query
+          description: Date retenue maximale (incluse)
+          schema: { type: string, format: date }
+        - name: seatsMin
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: seatsMax
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: totalPriceMin
+          in: query
+          schema: { type: number, minimum: 0 }
+        - name: totalPriceMax
+          in: query
+          schema: { type: number, minimum: 0 }
+      responses:
+        '200':
+          description: Page de réservations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /bookings/{bookingId}:
+    parameters:
+      - $ref: '#/components/parameters/bookingId'
+    get:
+      tags: [bookings]
+      operationId: getBooking
+      summary: Consulter une réservation (auteur de la réservation ou organisateur de la sortie)
+      responses:
+        '200':
+          description: Réservation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [bookings]
+      operationId: updateBooking
+      summary: Modifier une réservation (auteur uniquement) — BF17
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingFields'
+      responses:
+        '200':
+          description: Réservation modifiée (prix total recalculé)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+    delete:
+      tags: [bookings]
+      operationId: deleteBooking
+      summary: Supprimer une réservation (auteur uniquement) — BF11
+      responses:
+        '204':
+          description: Réservation supprimée, places libérées
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Jeton d'accès obtenu via `POST /auth/login`
+
+  parameters:
+    userId:
+      name: userId
+      in: path
+      required: true
+      description: Identifiant de l'utilisateur
+      schema: { type: string, format: uuid }
+    boatId:
+      name: boatId
+      in: path
+      required: true
+      description: Identifiant du bateau
+      schema: { type: string, format: uuid }
+    tripId:
+      name: tripId
+      in: path
+      required: true
+      description: Identifiant de la sortie
+      schema: { type: string, format: uuid }
+    bookingId:
+      name: bookingId
+      in: path
+      required: true
+      description: Identifiant de la réservation
+      schema: { type: string, format: uuid }
+    pageId:
+      name: pageId
+      in: path
+      required: true
+      description: Identifiant de la page du carnet
+      schema: { type: string, format: uuid }
+    page:
+      name: page
+      in: query
+      description: Numéro de page (à partir de 1)
+      schema: { type: integer, minimum: 1, default: 1 }
+    pageSize:
+      name: pageSize
+      in: query
+      description: Nombre d'éléments par page
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    sort:
+      name: sort
+      in: query
+      description: Champs de tri séparés par des virgules, préfixés de `-` pour un tri décroissant (ex. `price,-createdAt`)
+      schema: { type: string }
+
+  headers:
+    Location:
+      description: URL de la ressource créée
+      schema: { type: string, format: uri-reference }
+
+  responses:
+    BadRequest:
+      description: Requête invalide (FF-GEN-001, FF-GEN-003, FF-BOAT-002)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Identifiants incorrects ou jeton absent, invalide ou expiré (FF-AUTH-001, FF-AUTH-002)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: |
+        Action interdite : ressource d'un autre utilisateur (FF-AUTH-003), bateau sans permis (FF-BOAT-001, BF27),
+        sortie sans bateau ou avec le bateau d'un autre (FF-TRIP-001, FF-TRIP-002, BF26)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Ressource introuvable (FF-GEN-002, FF-LOG-002)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: |
+        Conflit avec l'état courant : email déjà utilisé (FF-USER-001), bateau ou sortie encore utilisés
+        (FF-BOAT-003, FF-TRIP-005), places insuffisantes (FF-BOOK-002), carnet déjà existant (FF-LOG-001)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Gone:
+      description: Compte supprimé et anonymisé (FF-USER-003)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnprocessableContent:
+      description: |
+        Règle métier non respectée : champs professionnels (FF-USER-002), capacité ou créneaux
+        de la sortie (FF-TRIP-003, FF-TRIP-004), date hors créneau ou réservation de sa propre sortie
+        (FF-BOOK-001, FF-BOOK-003)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: Trop de requêtes (FF-GEN-004)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+
+    # ------------------------------------------------ énumérations
+    UserStatus:
+      type: string
+      description: Statut de l'utilisateur (particulier | professionnel)
+      enum: [INDIVIDUAL, PROFESSIONAL]
+    ActivityType:
+      type: string
+      description: Type d'activité professionnelle (location | guide de pêche)
+      enum: [RENTAL, FISHING_GUIDE]
+    LicenseType:
+      type: string
+      description: Type de permis requis (côtier | fluvial)
+      enum: [COASTAL, RIVER]
+    BoatType:
+      type: string
+      description: Type de bateau (open | cabine | catamaran | voilier | jet-ski | canoë)
+      enum: [OPEN, CABIN, CATAMARAN, SAILBOAT, JET_SKI, CANOE]
+    Equipment:
+      type: string
+      description: Équipement (sondeur | vivier | échelle | GPS | porte-cannes | radio VHF)
+      enum: [SONAR, LIVE_WELL, LADDER, GPS, ROD_HOLDER, VHF_RADIO]
+    EngineType:
+      type: string
+      description: Type de motorisation (diesel | essence | aucun)
+      enum: [DIESEL, PETROL, NONE]
+    TripType:
+      type: string
+      description: Type de sortie (journalière | récurrente)
+      enum: [DAILY, RECURRING]
+    PriceType:
+      type: string
+      description: Type de tarif (global | par personne)
+      enum: [GLOBAL, PER_PERSON]
+
+    # ------------------------------------------------ communs
+    Id:
+      type: string
+      format: uuid
+      readOnly: true
+    Timestamps:
+      type: object
+      properties:
+        createdAt: { type: string, format: date-time, readOnly: true }
+        updatedAt: { type: string, format: date-time, readOnly: true }
+    PageMeta:
+      type: object
+      required: [page, pageSize, totalItems, totalPages]
+      properties:
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1 }
+        totalItems: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    Problem:
+      type: object
+      description: Erreur au format RFC 9457 (Problem Details) avec code métier Fisher Fans (BF25)
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          pattern: '^FF-[A-Z]+-[0-9]{3}$'
+          description: Code d'erreur métier (cf. catalogue du cahier des charges)
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        errors:
+          type: array
+          description: Détail des erreurs de validation, champ par champ
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+    # ------------------------------------------------ auth
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    TokenPair:
+      type: object
+      required: [accessToken, refreshToken, tokenType, expiresIn]
+      properties:
+        accessToken: { type: string, description: Jeton JWT à envoyer dans l'en-tête Authorization }
+        refreshToken: { type: string }
+        tokenType: { type: string, const: Bearer }
+        expiresIn: { type: integer, description: "Durée de validité du jeton d'accès, en secondes" }
+
+    # ------------------------------------------------ utilisateurs (Annexe 1)
+    UserFields:
+      type: object
+      description: Champs modifiables d'un utilisateur (corps du PATCH)
+      properties:
+        lastName: { type: string, minLength: 1, maxLength: 100 }
+        firstName: { type: string, minLength: 1, maxLength: 100 }
+        birthDate: { type: string, format: date }
+        email: { type: string, format: email }
+        phone: { type: string, pattern: '^\+[1-9][0-9]{6,14}$', description: Format E.164 }
+        address: { type: string }
+        postalCode: { type: string }
+        city: { type: string }
+        spokenLanguages:
+          type: array
+          description: Langues parlées (codes ISO 639-1)
+          uniqueItems: true
+          items: { type: string, pattern: '^[a-z]{2}$' }
+        avatarUrl: { type: string, format: uri }
+        boatLicenseNumber: { type: [string, 'null'], pattern: '^[0-9]{8}$', description: Numéro de permis bateau (8 chiffres) }
+        insuranceNumber: { type: [string, 'null'], pattern: '^[A-Za-z0-9]{12}$', description: Numéro d'assurance (12 lettres et chiffres) }
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        companyName: { type: [string, 'null'], description: Vide si particulier }
+        activityType:
+          oneOf:
+            - $ref: '#/components/schemas/ActivityType'
+            - type: 'null'
+        siret: { type: [string, 'null'], pattern: '^[0-9]{14}$' }
+        rcNumber: { type: [string, 'null'], description: Numéro au registre du commerce }
+    UserUpdate:
+      description: Corps du PATCH utilisateur ; le mot de passe peut aussi être changé
+      allOf:
+        - $ref: '#/components/schemas/UserFields'
+        - type: object
+          properties:
+            password: { type: string, format: password, minLength: 12, writeOnly: true }
+    UserCreate:
+      allOf:
+        - $ref: '#/components/schemas/UserUpdate'
+        - type: object
+          required: [lastName, firstName, birthDate, email, password, status]
+    User:
+      description: Utilisateur ; ses bateaux, sorties, réservations et carnet sont accessibles via /users/{userId}/...
+      allOf:
+        - $ref: '#/components/schemas/UserFields'
+        - $ref: '#/components/schemas/Timestamps'
+        - type: object
+          required: [id, lastName, firstName, email, status]
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+    UserList:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    # ------------------------------------------------ bateaux (Annexe 2)
+    BoatFields:
+      type: object
+      description: Champs modifiables d'un bateau (corps du PATCH)
+      properties:
+        name: { type: string, minLength: 1 }
+        description: { type: string }
+        brand: { type: string }
+        manufactureYear: { type: integer, minimum: 1900 }
+        photoUrl: { type: string, format: uri }
+        requiredLicense:
+          $ref: '#/components/schemas/LicenseType'
+        boatType:
+          $ref: '#/components/schemas/BoatType'
+        equipments:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Equipment'
+        depositAmount: { type: number, minimum: 0, description: Montant de la caution en euros }
+        maxCapacity: { type: integer, minimum: 1, description: Capacité maximum en nombre de passagers }
+        berths: { type: integer, minimum: 0, description: Nombre de couchages }
+        homePort: { type: string, description: Port d'attache (nom de la ville) }
+        latitude: { type: number, minimum: -90, maximum: 90, description: Latitude du port d'attache }
+        longitude: { type: number, minimum: -180, maximum: 180, description: Longitude du port d'attache }
+        engineType:
+          $ref: '#/components/schemas/EngineType'
+        enginePower: { type: integer, minimum: 0, description: Puissance du moteur en chevaux }
+    BoatCreate:
+      allOf:
+        - $ref: '#/components/schemas/BoatFields'
+        - type: object
+          required: [name, requiredLicense, boatType, maxCapacity, homePort, latitude, longitude, engineType]
+    Boat:
+      allOf:
+        - $ref: '#/components/schemas/BoatFields'
+        - $ref: '#/components/schemas/Timestamps'
+        - type: object
+          required: [id, ownerId, name, boatType, maxCapacity, homePort, latitude, longitude]
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            ownerId:
+              description: Propriétaire du bateau (utilisateur authentifié à la création)
+              allOf:
+                - $ref: '#/components/schemas/Id'
+    BoatList:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Boat'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    # ------------------------------------------------ sorties (Annexe 3)
+    TripSlot:
+      type: object
+      description: Créneau d'une sortie (date de début/fin et heure de départ/fin)
+      required: [startDate, endDate, startTime, endTime]
+      properties:
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        startTime: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: 'Heure de départ, format HH:mm' }
+        endTime: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: 'Heure de fin, format HH:mm' }
+    TripFields:
+      type: object
+      description: Champs modifiables d'une sortie (corps du PATCH)
+      properties:
+        title: { type: string, minLength: 1 }
+        practicalInfo: { type: string }
+        tripType:
+          $ref: '#/components/schemas/TripType'
+        priceType:
+          $ref: '#/components/schemas/PriceType'
+        slots:
+          type: array
+          minItems: 1
+          description: Liste des créneaux (dates et heures) de la sortie
+          items:
+            $ref: '#/components/schemas/TripSlot'
+        passengerCount: { type: integer, minimum: 1, description: Nombre de passagers (places proposées) }
+        price: { type: number, minimum: 0, description: Prix de la sortie en euros }
+        boatId:
+          type: string
+          format: uuid
+          description: Bateau utilisé ; doit appartenir à l'organisateur (BF26)
+    TripCreate:
+      allOf:
+        - $ref: '#/components/schemas/TripFields'
+        - type: object
+          required: [title, tripType, priceType, slots, passengerCount, price, boatId]
+    Trip:
+      allOf:
+        - $ref: '#/components/schemas/TripFields'
+        - $ref: '#/components/schemas/Timestamps'
+        - type: object
+          required: [id, organizerId, title, tripType, priceType, slots, passengerCount, price, boatId]
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            organizerId:
+              description: Utilisateur à l'origine de la sortie
+              allOf:
+                - $ref: '#/components/schemas/Id'
+    TripList:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Trip'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    # ------------------------------------------------ réservations (Annexe 4)
+    BookingFields:
+      type: object
+      description: Champs modifiables d'une réservation (corps du PATCH)
+      properties:
+        date: { type: string, format: date, description: Date retenue ; doit correspondre à un créneau de la sortie }
+        seats: { type: integer, minimum: 1, description: Nombre de places réservées }
+    BookingCreate:
+      allOf:
+        - $ref: '#/components/schemas/BookingFields'
+        - type: object
+          required: [tripId, date, seats]
+          properties:
+            tripId: { type: string, format: uuid, description: Sortie correspondante }
+    Booking:
+      allOf:
+        - $ref: '#/components/schemas/BookingFields'
+        - $ref: '#/components/schemas/Timestamps'
+        - type: object
+          required: [id, tripId, userId, date, seats, totalPrice]
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            tripId: { type: string, format: uuid, readOnly: true }
+            userId:
+              description: Utilisateur à l'origine de la réservation
+              allOf:
+                - $ref: '#/components/schemas/Id'
+            totalPrice:
+              type: number
+              minimum: 0
+              readOnly: true
+              description: Prix total calculé par l'API (prix × places si tarif par personne, prix si tarif global)
+    BookingList:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Booking'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    # ------------------------------------------------ carnet de pêche (Annexe 5)
+    Logbook:
+      allOf:
+        - $ref: '#/components/schemas/Timestamps'
+        - type: object
+          required: [id, ownerId, pageCount]
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            ownerId:
+              description: Propriétaire du carnet de pêche
+              allOf:
+                - $ref: '#/components/schemas/Id'
+            pageCount: { type: integer, minimum: 0, readOnly: true }
+    LogbookPageFields:
+      type: object
+      description: Champs modifiables d'une page du carnet (corps du PATCH)
+      properties:
+        fishName: { type: string, minLength: 1, description: Nom du poisson }
+        fishPhotoUrl: { type: string, format: uri }
+        comment: { type: string }
+        sizeCm: { type: number, exclusiveMinimum: 0, description: Taille en centimètres }
+        weightKg: { type: number, exclusiveMinimum: 0, description: Poids en kilogrammes }
+        location: { type: string, description: Lieu de pêche }
+        catchDate: { type: string, format: date, description: Date de pêche }
+        released: { type: boolean, description: Poisson relâché ? }
+    LogbookPageCreate:
+      allOf:
+        - $ref: '#/components/schemas/LogbookPageFields'
+        - type: object
+          required: [fishName, catchDate, released]
+    LogbookPage:
+      allOf:
+        - $ref: '#/components/schemas/LogbookPageFields'
+        - $ref: '#/components/schemas/Timestamps'
+        - type: object
+          required: [id, logbookId, ownerId, fishName, catchDate, released]
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            logbookId:
+              $ref: '#/components/schemas/Id'
+            ownerId:
+              description: Propriétaire du carnet de pêche
+              allOf:
+                - $ref: '#/components/schemas/Id'
+    LogbookPageList:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogbookPage'
+        meta:
+          $ref: '#/components/schemas/PageMeta'

@@ -86,3 +86,19 @@ Priorité : 🔴 bloquant pour la conception — 🟠 impacte une règle métier
 | Q42 | 🟢 | Les **4 devoirs Moodle** portent-ils sur des étapes du projet (ex. spécification OAS) ? Peuvent-ils être intégrés au dépôt ? | À vérifier sur Moodle | |
 | Q43 | 🟢 | Un niveau de maturité REST particulier est-il attendu (liens **HATEOAS**) ? | Non (niveau 2 de Richardson) | |
 | Q44 | 🟢 | Le dépôt GitHub doit-il être **public** ou privé (avec accès donné à l'enseignant) ? Quel compte inviter ? | Privé + invitation de l'enseignant | |
+
+## 8. Questions issues de la rédaction de la spécification OAS (10/12/2026)
+
+Points apparus en écrivant [`openapi/openapi.yaml`](../openapi/openapi.yaml).
+
+| # | Prio | Question | Hypothèse par défaut | Réponse |
+|---|---|---|---|---|
+| Q45 | 🔴 | Le CDC (BN5) demande **OAS 3.1**, le devoir demande **OAS 3.2**. Quelle version faut-il livrer ? | `openapi: 3.2.0` (rétrocompatible avec 3.1) | |
+| Q46 | 🟠 | Les règles **BF26 / BF27** (sortie sans bateau, bateau sans permis) doivent-elles répondre **403 Forbidden** ou **422 Unprocessable Content** ? | 403 + code métier `FF-TRIP-001` / `FF-BOAT-001` | |
+| Q47 | 🟠 | Une modification **complète** (`PUT`) est-elle attendue en plus de la modification partielle (`PATCH`) pour BF13–BF17 ? | `PATCH` uniquement | |
+| Q48 | 🟠 | Format de **pagination** attendu : `page`/`pageSize`, `offset`/`limit` ou curseur ? L'enveloppe `{ data, meta }` convient-elle ? | `page`/`pageSize` + enveloppe `{ data, meta }` | |
+| Q49 | 🟠 | **BF20** — Peut-on filtrer les utilisateurs sur des données personnelles sensibles (email, téléphone, n° de permis, n° d'assurance) ? C'est « n'importe quel sous-ensemble », mais cela expose ces données (RGPD). | Filtres présents dans la spec ; à restreindre si le client le demande | |
+| Q50 | 🟢 | Une sortie doit-elle renvoyer le **bateau complet** (objet imbriqué) ou seulement son identifiant `boatId` ? Idem pour la sortie dans une réservation. | Identifiants seulement | |
+| Q51 | 🟢 | Faut-il exposer les **places restantes** par créneau dans la ressource sortie ? | Non (calculées à la réservation) | |
+| Q52 | 🟢 | Les listes de **BF19** (`/users/{userId}/boats`, …) doivent-elles accepter les mêmes filtres que les listes globales ? | Pagination et tri seulement ; filtrer via `/boats?ownerId=…` | |
+| Q53 | 🟢 | Des **exemples** (`examples`) seront-ils exigés dans la spécification du rendu final ? | Non pour le devoir ; à ajouter avant la recette | |

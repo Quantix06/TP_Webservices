@@ -21,7 +21,7 @@ Ce dépôt accueille les **Web Services** (API REST) de l'application, leur spé
 ## Livrables attendus
 
 - [ ] Code source de l'API (ce dépôt)
-- [ ] Spécification OpenAPI 3.1 — `openapi/openapi.yaml`
+- [x] Spécification OpenAPI 3.2 — [`openapi/openapi.yaml`](openapi/openapi.yaml) (v1 : info, servers, paths, components, tags — sans exemples)
 - [ ] Documentation de l'API — Swagger UI / Redoc
 - [ ] Présentation de soutenance (PDF, ≥ 10 diapositives) — `docs/soutenance/`
 
