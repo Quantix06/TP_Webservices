@@ -211,7 +211,7 @@ paths:
           schema: { type: string }
       responses:
         '200':
-          description: Page d'utilisateurs
+          description: Page d'utilisateurs (vue publique uniquement)
           content:
             application/json:
               schema:
@@ -228,13 +228,16 @@ paths:
       tags: [users]
       operationId: getUser
       summary: Consulter un utilisateur
+      description: Profil complet pour le propriétaire du compte, vue publique pour les autres utilisateurs.
       responses:
         '200':
-          description: Utilisateur
+          description: Utilisateur (profil complet ou vue publique)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
+                anyOf:
+                  - $ref: '#/components/schemas/User'
+                  - $ref: '#/components/schemas/UserPublic'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -274,6 +277,10 @@ paths:
       tags: [users]
       operationId: deleteUser
       summary: Supprimer un utilisateur — BF8 (données personnelles anonymisées, BN6)
+      description: |
+        Les données personnelles du compte sont anonymisées et la suppression est propagée pour ne plus
+        exposer d'informations personnelles : carnet de pêche et bateaux supprimés, sorties à venir supprimées
+        (leurs réservations passent au statut `CANCELLED`), réservations à venir de l'utilisateur annulées.
       responses:
         '204':
           description: Compte supprimé et données personnelles anonymisées
@@ -502,7 +509,7 @@ paths:
     patch:
       tags: [logbook]
       operationId: updateLogbookPage
-      summary: Modifier une page donnée du carnet d'un utilisateur donné — BF16, BF18
+      summary: Modifier une page donnée du carnet d'un utilisateur donné — BF18
       requestBody:
         required: true
         content:
@@ -531,6 +538,35 @@ paths:
       responses:
         '204':
           description: Page supprimée
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /logbook-pages/{pageId}:
+    parameters:
+      - $ref: '#/components/parameters/pageId'
+    patch:
+      tags: [logbook]
+      operationId: updateLogbookPageById
+      summary: Modifier une page du carnet de pêche à partir de son seul identifiant (propriétaire uniquement) — BF16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogbookPageFields'
+      responses:
+        '200':
+          description: Page modifiée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogbookPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -714,17 +750,16 @@ paths:
       tags: [boats]
       operationId: deleteBoat
       summary: Supprimer un bateau (propriétaire uniquement) — BF9
+      description: Les sorties à venir utilisant ce bateau sont annulées (supprimées) et leurs réservations passent au statut `CANCELLED`.
       responses:
         '204':
-          description: Bateau supprimé
+          description: Bateau supprimé, sorties à venir annulées
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
 
   # ---------------------------------------------------------------- trips
   /trips:
@@ -842,6 +877,8 @@ paths:
       tags: [trips]
       operationId: updateTrip
       summary: Modifier une sortie (organisateur uniquement) — BF15
+      description: |
+        Les réservations devenues incompatibles (créneau supprimé, places insuffisantes) passent au statut `CANCELLED`.
       requestBody:
         required: true
         content:
@@ -863,25 +900,22 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/UnprocessableContent'
     delete:
       tags: [trips]
       operationId: deleteTrip
       summary: Supprimer une sortie (organisateur uniquement) — BF10
+      description: Les réservations de la sortie passent au statut `CANCELLED`.
       responses:
         '204':
-          description: Sortie supprimée
+          description: Sortie supprimée, réservations annulées
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
 
   # ---------------------------------------------------------------- bookings
   /bookings:
@@ -889,6 +923,9 @@ paths:
       tags: [bookings]
       operationId: createBooking
       summary: Réserver des places sur une sortie — BF6 (prix total calculé par l'API)
+      description: |
+        La réservation est créée au statut `PENDING`. Les réservations `PENDING` et `CONFIRMED` d'une date
+        ne peuvent pas dépasser le nombre de passagers de la sortie.
       requestBody:
         required: true
         content:
@@ -950,6 +987,10 @@ paths:
         - name: totalPriceMax
           in: query
           schema: { type: number, minimum: 0 }
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/BookingStatus'
       responses:
         '200':
           description: Page de réservations
@@ -985,13 +1026,17 @@ paths:
     patch:
       tags: [bookings]
       operationId: updateBooking
-      summary: Modifier une réservation (auteur uniquement) — BF17
+      summary: Modifier une réservation — BF17
+      description: |
+        - L'auteur de la réservation peut modifier `date` et `seats`, ou l'annuler (`status: CANCELLED`).
+        - L'organisateur de la sortie peut seulement la confirmer (`CONFIRMED`) ou l'annuler (`CANCELLED`).
+        - Une réservation `CANCELLED` n'est plus modifiable.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/BookingFields'
+              $ref: '#/components/schemas/BookingUpdate'
       responses:
         '200':
           description: Réservation modifiée (prix total recalculé)
@@ -1102,7 +1147,7 @@ components:
     Forbidden:
       description: |
         Action interdite : ressource d'un autre utilisateur (FF-AUTH-003), bateau sans permis (FF-BOAT-001, BF27),
-        sortie sans bateau ou avec le bateau d'un autre (FF-TRIP-001, FF-TRIP-002, BF26)
+        sortie par un utilisateur ne possédant aucun bateau (FF-TRIP-001, BF26)
       content:
         application/problem+json:
           schema:
@@ -1115,8 +1160,8 @@ components:
             $ref: '#/components/schemas/Problem'
     Conflict:
       description: |
-        Conflit avec l'état courant : email déjà utilisé (FF-USER-001), bateau ou sortie encore utilisés
-        (FF-BOAT-003, FF-TRIP-005), places insuffisantes (FF-BOOK-002), carnet déjà existant (FF-LOG-001)
+        Conflit avec l'état courant : email déjà utilisé (FF-USER-001), places insuffisantes (FF-BOOK-002),
+        carnet déjà existant (FF-LOG-001)
       content:
         application/problem+json:
           schema:
@@ -1131,7 +1176,7 @@ components:
       description: |
         Règle métier non respectée : champs professionnels (FF-USER-002), capacité ou créneaux
         de la sortie (FF-TRIP-003, FF-TRIP-004), date hors créneau ou réservation de sa propre sortie
-        (FF-BOOK-001, FF-BOOK-003)
+        (FF-BOOK-001, FF-BOOK-003), changement de statut de réservation non autorisé (FF-BOOK-004)
       content:
         application/problem+json:
           schema:
@@ -1178,6 +1223,10 @@ components:
       type: string
       description: Type de tarif (global | par personne)
       enum: [GLOBAL, PER_PERSON]
+    BookingStatus:
+      type: string
+      description: Statut d'une réservation (en attente | confirmée par l'organisateur | annulée)
+      enum: [PENDING, CONFIRMED, CANCELLED]
 
     # ------------------------------------------------ communs
     Id:
@@ -1294,6 +1343,27 @@ components:
           properties:
             id:
               $ref: '#/components/schemas/Id'
+    UserPublic:
+      type: object
+      description: Vue publique d'un utilisateur, renvoyée aux autres utilisateurs (sans données personnelles)
+      required: [id, lastName, firstName, status]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        lastName: { type: string }
+        firstName: { type: string }
+        city: { type: string }
+        spokenLanguages:
+          type: array
+          items: { type: string }
+        avatarUrl: { type: string, format: uri }
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        companyName: { type: [string, 'null'] }
+        activityType:
+          oneOf:
+            - $ref: '#/components/schemas/ActivityType'
+            - type: 'null'
     UserList:
       type: object
       required: [data, meta]
@@ -1301,7 +1371,7 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/User'
+            $ref: '#/components/schemas/UserPublic'
         meta:
           $ref: '#/components/schemas/PageMeta'
 
@@ -1393,7 +1463,7 @@ components:
         boatId:
           type: string
           format: uuid
-          description: Bateau utilisé ; doit appartenir à l'organisateur (BF26)
+          description: Bateau utilisé (pas forcément celui de l'organisateur, qui doit toutefois posséder au moins un bateau — BF26)
     TripCreate:
       allOf:
         - $ref: '#/components/schemas/TripFields'
@@ -1437,15 +1507,25 @@ components:
           required: [tripId, date, seats]
           properties:
             tripId: { type: string, format: uuid, description: Sortie correspondante }
+    BookingUpdate:
+      description: Corps du PATCH réservation (droits selon l'auteur ou l'organisateur, cf. BF17)
+      allOf:
+        - $ref: '#/components/schemas/BookingFields'
+        - type: object
+          properties:
+            status:
+              $ref: '#/components/schemas/BookingStatus'
     Booking:
       allOf:
         - $ref: '#/components/schemas/BookingFields'
         - $ref: '#/components/schemas/Timestamps'
         - type: object
-          required: [id, tripId, userId, date, seats, totalPrice]
+          required: [id, tripId, userId, date, seats, totalPrice, status]
           properties:
             id:
               $ref: '#/components/schemas/Id'
+            status:
+              $ref: '#/components/schemas/BookingStatus'
             tripId: { type: string, format: uuid, readOnly: true }
             userId:
               description: Utilisateur à l'origine de la réservation
