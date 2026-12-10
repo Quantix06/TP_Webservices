@@ -116,7 +116,7 @@ Cela limite les conflits Git et rend chacun capable de présenter sa partie lors
 | BN1 Versioning, BN4 JSON | ● | | |
 | BN2 URL locale | ● (HTTPS) | ● (Docker) | |
 | BN3 HTTPS | ● | | |
-| BN5 OAS 3.1 | ● (users) | ● (boats, logbook) | ● (trips, bookings + consolidation) |
+| BN5 OAS 3.2 | ● (users) | ● (boats, logbook) | ● (trips, bookings + consolidation) |
 | BN6 RGPD | ● | | |
 | BN7 Performance | | ● | |
 | BN8 Montée en charge | | ● | |

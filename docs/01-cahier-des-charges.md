@@ -60,7 +60,7 @@ Objectifs pédagogiques :
 |---|---|
 | API REST privée exposant 5 ressources : utilisateurs, bateaux, sorties pêche, réservations, carnets de pêche | Application mobile (client) |
 | Authentification / autorisation des utilisateurs | Paiement en ligne (à confirmer, cf. questions) |
-| Spécification OpenAPI 3.1 + documentation | Déploiement sur un serveur distant (URL locale uniquement — BN2) |
+| Spécification OpenAPI 3.2 + documentation | Déploiement sur un serveur distant (URL locale uniquement — BN2) |
 | Tests automatisés + scénarios de recette | Upload de fichiers images (les annexes ne mentionnent que des **URL**) — à confirmer |
 | Conformité RGPD (anonymisation à la suppression) | Messagerie, notation, notifications push |
 
@@ -71,7 +71,6 @@ Objectifs pédagogiques :
 | Visiteur | Personne non authentifiée : peut uniquement créer un compte et se connecter |
 | Utilisateur particulier | Pêcheur : gère son profil, réserve des places, tient son carnet de pêche. S'il a un permis bateau, peut déclarer des bateaux et proposer des sorties |
 | Utilisateur professionnel | Loueur ou guide de pêche (SIRET, RC) : mêmes droits + informations société |
-| Administrateur *(à confirmer)* | Modération / support |
 
 ```mermaid
 flowchart LR
@@ -107,7 +106,7 @@ flowchart LR
 | # | Livrable | Format | Emplacement prévu |
 |---|---|---|---|
 | L1 | Dépôt GitHub unique : sources, documentation, tests | Git | ce dépôt |
-| L2 | Spécification de l'API en **OAS 3.1** | `.yaml` | `openapi/openapi.yaml` |
+| L2 | Spécification de l'API en **OAS 3.2** (version confirmée par le client) | `.yaml` | `openapi/openapi.yaml` |
 | L3 | Documentation de l'API | Swagger UI / Redoc / HTML | `docs/api/` + endpoint `/api/v1/docs` |
 | L4 | Présentation de soutenance (≥ 10 diapositives, plan sur Moodle) | PDF | `docs/soutenance/` |
 
@@ -144,18 +143,18 @@ Légende priorité : **P1** = indispensable au fonctionnement, **P2** = requis p
 | BF4 | Créer un bateau | Propriétaire = utilisateur authentifié | `POST /boats` | P1 |
 | BF5 | Créer une sortie pêche | Organisateur = utilisateur authentifié, avec liste de créneaux | `POST /trips` | P1 |
 | BF6 | Créer une réservation | Contrôle des places restantes + calcul du prix total | `POST /bookings` | P1 |
-| BF7 | Créer un carnet de pêche | Création du carnet de l'utilisateur (1 par utilisateur — à confirmer) | `POST /users/{userId}/logbook` | P1 |
-| BF8 | Supprimer un utilisateur | Suppression **logique + anonymisation** (cf. BN6) | `DELETE /users/{userId}` | P1 |
-| BF9 | Supprimer un bateau | Refus si sorties à venir associées (409) — à confirmer | `DELETE /boats/{boatId}` | P2 |
-| BF10 | Supprimer une sortie | Refus ou annulation en cascade si réservations — à confirmer | `DELETE /trips/{tripId}` | P2 |
+| BF7 | Créer un carnet de pêche | Création du carnet de l'utilisateur (1 seul par utilisateur — confirmé par le client) | `POST /users/{userId}/logbook` | P1 |
+| BF8 | Supprimer un utilisateur | Suppression **logique + anonymisation**, propagée aux données liées (cf. BN6) | `DELETE /users/{userId}` | P1 |
+| BF9 | Supprimer un bateau | Les sorties à venir utilisant le bateau sont annulées, leurs réservations passent en `CANCELLED` | `DELETE /boats/{boatId}` | P2 |
+| BF10 | Supprimer une sortie | Les réservations de la sortie passent en `CANCELLED` | `DELETE /trips/{tripId}` | P2 |
 | BF11 | Supprimer une réservation | Libère les places | `DELETE /bookings/{bookingId}` | P2 |
 | BF12 | Supprimer **des** pages du carnet | Unitaire + suppression multiple | `DELETE /users/{userId}/logbook/pages/{pageId}`, `DELETE /users/{userId}/logbook/pages?ids=…` | P2 |
 | BF13 | Modifier un utilisateur | Mise à jour partielle | `PATCH /users/{userId}` | P2 |
 | BF14 | Modifier un bateau | Mise à jour partielle | `PATCH /boats/{boatId}` | P2 |
-| BF15 | Modifier une sortie | Mise à jour partielle (créneaux inclus) | `PATCH /trips/{tripId}` | P2 |
-| BF16 | Modifier une page du carnet | Mise à jour partielle d'une page | `PATCH /users/{userId}/logbook/pages/{pageId}` | P2 |
-| BF17 | Modifier une réservation | Recalcul du prix et des places | `PATCH /bookings/{bookingId}` | P2 |
-| BF18 | Modifier une page donnée du carnet d'un utilisateur donné | Même endpoint que BF16 (accès par utilisateur + page) — distinction à clarifier | `PATCH /users/{userId}/logbook/pages/{pageId}` | P2 |
+| BF15 | Modifier une sortie | Mise à jour partielle (créneaux inclus) ; les réservations devenues incompatibles passent en `CANCELLED` | `PATCH /trips/{tripId}` | P2 |
+| BF16 | Modifier une page du carnet | Mise à jour partielle d'une page à partir de son seul identifiant | `PATCH /logbook-pages/{pageId}` | P2 |
+| BF17 | Modifier une réservation | Auteur : date, places (prix recalculé) ou annulation ; organisateur : confirmation ou annulation (statut `PENDING` → `CONFIRMED` / `CANCELLED`) | `PATCH /bookings/{bookingId}` | P2 |
+| BF18 | Modifier une page donnée du carnet d'un utilisateur donné | Route distincte de BF16 (accès par utilisateur + page), confirmé par le client | `PATCH /users/{userId}/logbook/pages/{pageId}` | P2 |
 | BF19 | Pour un utilisateur : ses bateaux, sorties, réservations, pages de carnet | Sous-ressources de lecture | `GET /users/{userId}/boats`, `/trips`, `/bookings`, `/logbook/pages` | P2 |
 | BF20 | Liste d'utilisateurs filtrée sur **n'importe quel** sous-ensemble d'attributs | Query params par attribut, combinables (ET logique) + pagination + tri | `GET /users?city=…&status=…` | P2 |
 | BF21 | Liste de bateaux filtrée | Idem + bornes min/max pour numériques, `equipments` multi-valeurs | `GET /boats?boatType=…&maxCapacityMin=…` | P2 |
@@ -163,7 +162,7 @@ Légende priorité : **P1** = indispensable au fonctionnement, **P2** = requis p
 | BF23 | Liste de réservations filtrée | Idem | `GET /bookings?…` | P2 |
 | BF24 | Bateaux dans une zone géographique (bounding box lat/long) | Filtre sur lat/long du port d'attache ; index géographique | `GET /boats?bbox=latMin,lonMin,latMax,lonMax` | P2 |
 | BF25 | Codes d'erreurs métiers | Format **RFC 9457 (Problem Details)** + champ `code` métier (cf. §10) | toutes | P1 |
-| BF26 | Interdire la création d'une sortie aux utilisateurs sans bateau | Vérifie que l'utilisateur possède ≥ 1 bateau **et** que le bateau de la sortie lui appartient → `403 FF-TRIP-001` | `POST /trips` | P3 |
+| BF26 | Interdire la création d'une sortie aux utilisateurs sans bateau | Vérifie que l'utilisateur possède ≥ 1 bateau → `403 FF-TRIP-001` ; le bateau de la sortie peut appartenir à un autre utilisateur | `POST /trips` | P3 |
 | BF27 | Interdire la création d'un bateau sans numéro de permis dans le profil | `403 FF-BOAT-001` | `POST /boats` | P3 |
 
 ## 6. Exigences non fonctionnelles (BN)
@@ -174,8 +173,8 @@ Légende priorité : **P1** = indispensable au fonctionnement, **P2** = requis p
 | BN2 | Adresse IP / URL locale | `https://localhost:8443/api/v1` (ou `https://api.fisherfans.local`) ; lancement via `docker compose up` | README d'installation |
 | BN3 | Connexion sécurisée HTTPS | Certificat local (mkcert ou auto-signé) ; redirection HTTP→HTTPS ; en-tête HSTS | `curl -v https://…` lors de la recette |
 | BN4 | Réponses JSON | `Content-Type: application/json` (et `application/problem+json` pour les erreurs) ; dates ISO 8601 ; camelCase | Tests d'intégration |
-| BN5 | Décrite en OpenAPI 3.1 | Approche **design-first** : `openapi/openapi.yaml` écrit avant le code, lint (Spectral), validation des requêtes par le schéma | CI : lint OAS |
-| BN6 | RGPD : anonymiser les données personnelles des comptes supprimés | Suppression logique (`deletedAt`) + écrasement des données personnelles (nom, prénom, email, téléphone, adresse, date de naissance, photo, n° permis, n° assurance…) ; révocation des jetons ; conservation des données non personnelles nécessaires (historique) | Test : `DELETE` puis lecture en base |
+| BN5 | Décrite en OpenAPI 3.1 | Livrée en **OAS 3.2** (rétrocompatible, demandée par le client). Approche **design-first** : `openapi/openapi.yaml` écrit avant le code, lint (Spectral), validation des requêtes par le schéma | CI : lint OAS |
+| BN6 | RGPD : anonymiser les données personnelles des comptes supprimés | Suppression logique (`deletedAt`) + écrasement des données personnelles (nom, prénom, email, téléphone, adresse, date de naissance, photo, n° permis, n° assurance…) ; révocation des jetons ; suppression **propagée** : carnet et bateaux supprimés, sorties à venir supprimées, réservations à venir annulées | Test : `DELETE` puis lecture en base |
 | BN7 | Temps de réponse optimaux | Pagination obligatoire des listes, index BDD sur les champs filtrables, requêtes sans N+1, compression gzip, cache HTTP (`ETag`/`Cache-Control`) sur les lectures, cache applicatif éventuel | Objectif interne : p95 < 200 ms en local |
 | BN8 | Montée en charge et pics de trafic | API **stateless** (JWT) → scalable horizontalement, pool de connexions BDD, rate limiting (429), tests de charge (k6) | Rapport de test de charge |
 
@@ -240,11 +239,11 @@ la correspondance avec les termes du CDC est donnée ci-dessous. Le diagramme de
 | Informations pratiques | `practicalInfo` | string | |
 | Type de sortie | `tripType` | enum | `DAILY` (journalière) \| `RECURRING` (récurrente) |
 | Type de tarif | `priceType` | enum | `GLOBAL` \| `PER_PERSON` |
-| Listes des dates début/fin + heures départ/fin | `slots[]` | objet[] | `{ startDate, endDate, startTime, endTime }` — ≥ 1 créneau ; `DAILY` ⇒ 1 seul créneau (à confirmer) ; fin ≥ début |
-| Nombre de passagers | `passengerCount` | integer | ≥ 1, ≤ `boat.maxCapacity` (proposition) |
+| Listes des dates début/fin + heures départ/fin | `slots[]` | objet[] | `{ startDate, endDate, startTime, endTime }` — ≥ 1 créneau ; `DAILY` ⇒ 1 seul créneau (choix technique laissé à l'équipe) ; fin ≥ début |
+| Nombre de passagers | `passengerCount` | integer | ≥ 1, ≤ `boat.maxCapacity` (confirmé) |
 | Prix | `price` | number | ≥ 0, en euros |
 | Utilisateur à l'origine | `organizerId` | uuid | utilisateur authentifié |
-| Bateau utilisé | `boatId` | uuid | doit appartenir à l'organisateur (BF26) |
+| Bateau utilisé | `boatId` | uuid | n'importe quel bateau ; l'organisateur doit toutefois posséder ≥ 1 bateau (BF26) |
 
 > Choix de modélisation : plutôt que 4 listes parallèles (dates début, dates fin, heures départ, heures fin), on regroupe chaque occurrence dans un **créneau** (`TripSlot`), ce qui évite les incohérences de longueur entre listes.
 
@@ -255,8 +254,9 @@ la correspondance avec les termes du CDC est donnée ci-dessous. Le diagramme de
 | Sortie correspondante | `tripId` | uuid | requis, sortie existante |
 | Date retenue | `date` | date | doit correspondre à un créneau de la sortie |
 | Nombre de places réservées | `seats` | integer | ≥ 1, ≤ places restantes pour cette date |
-| Prix total | `totalPrice` | number | **calculé** par l'API : `PER_PERSON` → `price × seats` ; `GLOBAL` → `price` (à confirmer) |
+| Prix total | `totalPrice` | number | **calculé** par l'API : `PER_PERSON` → `price × seats` ; `GLOBAL` → `price` |
 | Utilisateur à l'origine | `userId` | uuid | utilisateur authentifié |
+| *(ajout client)* Statut | `status` | enum | `PENDING` (en attente, à la création) \| `CONFIRMED` (confirmée par l'organisateur) \| `CANCELLED` (annulée) ; seules `PENDING` et `CONFIRMED` occupent des places |
 
 ### 7.5 Carnet de pêche — `Logbook` / `LogbookPage` (Annexe 5)
 
@@ -312,7 +312,7 @@ Préfixe commun : `/api/v1`. 🔓 = public, 🔒 = jeton requis, 👑 = proprié
 | POST | `/auth/logout` | 🔒 | BF1 |
 | POST | `/users` | 🔓 | BF3 |
 | GET | `/users` | 🔒 | BF20 |
-| GET | `/users/{userId}` | 🔒 | BF2 |
+| GET | `/users/{userId}` | 🔒 (profil complet pour le propriétaire, vue publique sinon) | BF2 |
 | PATCH | `/users/{userId}` | 👑 | BF13 |
 | DELETE | `/users/{userId}` | 👑 | BF8, BN6 |
 | GET | `/users/{userId}/boats` | 🔒 | BF19 |
@@ -323,7 +323,8 @@ Préfixe commun : `/api/v1`. 🔓 = public, 🔒 = jeton requis, 👑 = proprié
 | GET | `/users/{userId}/logbook/pages` | 👑 | BF19 |
 | POST | `/users/{userId}/logbook/pages` | 👑 | BF7 (ajout de page) |
 | GET | `/users/{userId}/logbook/pages/{pageId}` | 👑 | BF2 |
-| PATCH | `/users/{userId}/logbook/pages/{pageId}` | 👑 | BF16, BF18 |
+| PATCH | `/users/{userId}/logbook/pages/{pageId}` | 👑 | BF18 |
+| PATCH | `/logbook-pages/{pageId}` | 👑 | BF16 |
 | DELETE | `/users/{userId}/logbook/pages/{pageId}` | 👑 | BF12 |
 | DELETE | `/users/{userId}/logbook/pages?ids=…` | 👑 | BF12 (multiple) |
 | POST | `/boats` | 🔒 | BF4, BF27 |
@@ -339,7 +340,7 @@ Préfixe commun : `/api/v1`. 🔓 = public, 🔒 = jeton requis, 👑 = proprié
 | POST | `/bookings` | 🔒 | BF6 |
 | GET | `/bookings` | 🔒 | BF23 |
 | GET | `/bookings/{bookingId}` | 👑 (+ organisateur de la sortie) | BF2 |
-| PATCH | `/bookings/{bookingId}` | 👑 | BF17 |
+| PATCH | `/bookings/{bookingId}` | 👑 (+ organisateur pour le statut) | BF17 |
 | DELETE | `/bookings/{bookingId}` | 👑 | BF11 |
 | GET | `/docs` , `/openapi.yaml` | 🔓 | BN5, L3 |
 | GET | `/health` | 🔓 | supervision |
@@ -361,15 +362,13 @@ Préfixe commun : `/api/v1`. 🔓 = public, 🔒 = jeton requis, 👑 = proprié
 | `FF-USER-003` | 410 | Compte supprimé (anonymisé) |
 | `FF-BOAT-001` | 403 | Création de bateau interdite sans numéro de permis (**BF27**) |
 | `FF-BOAT-002` | 400 | Bounding box invalide |
-| `FF-BOAT-003` | 409 | Bateau utilisé par des sorties à venir — suppression impossible |
 | `FF-TRIP-001` | 403 | Création de sortie interdite sans bateau (**BF26**) |
-| `FF-TRIP-002` | 403 | Le bateau indiqué n'appartient pas à l'organisateur |
 | `FF-TRIP-003` | 422 | Nombre de passagers supérieur à la capacité du bateau |
 | `FF-TRIP-004` | 422 | Créneaux incohérents (fin avant début, type journalier avec plusieurs créneaux…) |
-| `FF-TRIP-005` | 409 | Sortie ayant des réservations — suppression/modification impossible |
 | `FF-BOOK-001` | 422 | Date choisie hors des créneaux de la sortie |
 | `FF-BOOK-002` | 409 | Places restantes insuffisantes |
 | `FF-BOOK-003` | 422 | Réservation de sa propre sortie interdite (à confirmer) |
+| `FF-BOOK-004` | 422 | Changement de statut de réservation non autorisé |
 | `FF-LOG-001` | 409 | Carnet de pêche déjà existant pour cet utilisateur |
 | `FF-LOG-002` | 404 | Carnet de pêche inexistant (à créer d'abord) |
 
@@ -393,9 +392,9 @@ Estimation en **jours-personne (j)**. La répartition détaillée est dans [03-r
 |---|---|---|---|---|
 | T10 | Conventions REST (versioning, pagination, filtres, tri, formats) | BN1, BN4 | T05 | 1 |
 | T11 | Catalogue des codes d'erreurs métiers + schéma Problem Details | BF25 | T10 | 0,5 |
-| T12 | Spécification OAS 3.1 : `auth` + `users` | BN5, BF1, BF3, BF8, BF13, BF20 | T10 | 1 |
-| T13 | Spécification OAS 3.1 : `boats` + `logbook` | BN5, BF4, BF7, BF9, BF12, BF14, BF16, BF18, BF21, BF24 | T10 | 1,5 |
-| T14 | Spécification OAS 3.1 : `trips` + `bookings` | BN5, BF5, BF6, BF10, BF11, BF15, BF17, BF22, BF23 | T10 | 1,5 |
+| T12 | Spécification OAS 3.2 : `auth` + `users` | BN5, BF1, BF3, BF8, BF13, BF20 | T10 | 1 |
+| T13 | Spécification OAS 3.2 : `boats` + `logbook` | BN5, BF4, BF7, BF9, BF12, BF14, BF16, BF18, BF21, BF24 | T10 | 1,5 |
+| T14 | Spécification OAS 3.2 : `trips` + `bookings` | BN5, BF5, BF6, BF10, BF11, BF15, BF17, BF22, BF23 | T10 | 1,5 |
 | T15 | Consolidation et lint de la spécification (Spectral), exemples | BN5 | T12–T14 | 1 |
 
 ### Lot 2 — Socle technique
@@ -426,7 +425,7 @@ Estimation en **jours-personne (j)**. La répartition détaillée est dans [03-r
 | T51 | Trips : règle « bateau obligatoire » + capacité | BF26 | T50 | 0,5 |
 | T52 | Trips : filtres (dont dates/créneaux) | BF22 | T27, T50 | 1 |
 | T53 | Trips : `GET /users/{id}/trips` | BF19 | T50 | 0,5 |
-| T60 | Bookings : CRUD + places restantes + calcul du prix (transaction) | BF6, BF11, BF17 | T50 | 2,5 |
+| T60 | Bookings : CRUD + statut + places restantes + calcul du prix (transaction) | BF6, BF11, BF17 | T50 | 2,5 |
 | T61 | Bookings : filtres | BF23 | T27, T60 | 1 |
 | T62 | Bookings : `GET /users/{id}/bookings` | BF19 | T60 | 0,5 |
 | T70 | Logbook : création du carnet + CRUD des pages | BF7, BF12, BF16, BF18 | T24 | 2 |

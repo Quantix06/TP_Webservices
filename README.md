@@ -6,7 +6,7 @@
 
 **Fisher Fans** est une application mobile (fictive) présentée comme « le BlaBlaCar des pêcheurs en mer » :
 partage de places sur des bateaux pour des sorties pêche, location et réservation de bateaux, carnet de pêche.
-Ce dépôt accueille les **Web Services** (API REST) de l'application, leur spécification OpenAPI 3.1, leur documentation et leurs tests.
+Ce dépôt accueille les **Web Services** (API REST) de l'application, leur spécification OpenAPI 3.2, leur documentation et leurs tests.
 
 ## Documentation de conception
 
@@ -30,7 +30,7 @@ Ce dépôt accueille les **Web Services** (API REST) de l'application, leur spé
 ```text
 .
 ├── docs/            # Conception (CDC, diagrammes, répartition, questions) + soutenance
-├── openapi/         # Spécification OAS 3.1
+├── openapi/         # Spécification OAS 3.2
 ├── src/             # Code source de l'API (stack à définir)
 ├── tests/           # Tests unitaires, d'intégration, scénarios de recette, tests de charge
 └── docker-compose.yml

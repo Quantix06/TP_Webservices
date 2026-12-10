@@ -92,6 +92,7 @@ classDiagram
         +Date date
         +int seats
         +Decimal totalPrice
+        +BookingStatus status
         +DateTime createdAt
         +DateTime updatedAt
     }
@@ -164,6 +165,12 @@ classDiagram
         GLOBAL
         PER_PERSON
     }
+    class BookingStatus {
+        <<enumeration>>
+        PENDING
+        CONFIRMED
+        CANCELLED
+    }
 
     User "1" --> "0..*" Boat : possède
     User "1" --> "0..*" Trip : organise
@@ -182,6 +189,7 @@ classDiagram
     Boat ..> EngineType
     Trip ..> TripType
     Trip ..> PriceType
+    Booking ..> BookingStatus
 ```
 
 **Règles portées par le modèle**
@@ -189,12 +197,14 @@ classDiagram
 | Règle | Où elle est vérifiée |
 |---|---|
 | BF27 — un utilisateur sans `boatLicenseNumber` ne peut pas créer de `Boat` | `BoatService.create()` via `User.hasBoatLicense()` |
-| BF26 — un utilisateur sans bateau ne peut pas créer de `Trip` ; le `Boat` doit lui appartenir | `TripService.create()` via `User.ownsAtLeastOneBoat()` |
-| `Trip.passengerCount ≤ Boat.maxCapacity` *(proposition)* | `TripService.create()/update()` |
+| BF26 — un utilisateur sans bateau ne peut pas créer de `Trip` (le `Boat` utilisé peut appartenir à un autre utilisateur) | `TripService.create()` via `User.ownsAtLeastOneBoat()` |
+| `Trip.passengerCount ≤ Boat.maxCapacity` | `TripService.create()/update()` |
 | `Booking.date` couverte par un `TripSlot` de la sortie | `BookingService.create()` via `TripSlot.covers()` |
-| Somme des `Booking.seats` pour une date ≤ `Trip.passengerCount` | `BookingService.create()` via `Trip.remainingSeats()` |
+| Somme des `Booking.seats` (`PENDING` + `CONFIRMED`) pour une date ≤ `Trip.passengerCount` | `BookingService.create()` via `Trip.remainingSeats()` |
 | `Booking.totalPrice` calculé par l'API | `Trip.computePrice(seats)` |
 | Champs société obligatoires si `status = PROFESSIONAL` | validation `User` |
-| BN6 — anonymisation à la suppression | `User.anonymize()` |
+| BN6 — anonymisation à la suppression, propagée aux bateaux, sorties, réservations et carnet | `User.anonymize()` |
+| Suppression d'un `Boat` ou d'un `Trip` : réservations concernées passées en `CANCELLED` | `BoatService.delete()`, `TripService.delete()/update()` |
+| `Booking.status` : créée `PENDING` ; l'organisateur confirme ou annule, l'auteur annule | `BookingService.update()` |
 
-> **Cardinalité `User → Logbook` (0..1)** : hypothèse « un carnet par utilisateur ». Si le client confirme que plusieurs carnets sont possibles (BF7 parle de « nouveaux carnets »), passer en `0..*` et adapter les routes en `/users/{userId}/logbooks/{logbookId}/pages`.
+> **Cardinalité `User → Logbook` (0..1)** : un seul carnet par utilisateur, confirmé par le client.
