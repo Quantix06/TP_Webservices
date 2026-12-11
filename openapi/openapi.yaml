@@ -223,7 +223,11 @@ paths:
 
   /users/{userId}:
     parameters:
-      - $ref: '#/components/parameters/userId'
+      - name: userId
+        in: path
+        required: true
+        description: Identifiant de l'utilisateur
+        schema: { type: string, format: uuid }
     get:
       tags: [users]
       operationId: getUser
@@ -293,7 +297,11 @@ paths:
 
   /users/{userId}/boats:
     parameters:
-      - $ref: '#/components/parameters/userId'
+      - name: userId
+        in: path
+        required: true
+        description: Identifiant de l'utilisateur
+        schema: { type: string, format: uuid }
     get:
       tags: [users, boats]
       operationId: listUserBoats
@@ -316,7 +324,11 @@ paths:
 
   /users/{userId}/trips:
     parameters:
-      - $ref: '#/components/parameters/userId'
+      - name: userId
+        in: path
+        required: true
+        description: Identifiant de l'utilisateur
+        schema: { type: string, format: uuid }
     get:
       tags: [users, trips]
       operationId: listUserTrips
@@ -339,7 +351,11 @@ paths:
 
   /users/{userId}/bookings:
     parameters:
-      - $ref: '#/components/parameters/userId'
+      - name: userId
+        in: path
+        required: true
+        description: Identifiant de l'utilisateur
+        schema: { type: string, format: uuid }
     get:
       tags: [users, bookings]
       operationId: listUserBookings
@@ -365,7 +381,11 @@ paths:
   # ---------------------------------------------------------------- logbook
   /users/{userId}/logbook:
     parameters:
-      - $ref: '#/components/parameters/userId'
+      - name: userId
+        in: path
+        required: true
+        description: Identifiant de l'utilisateur
+        schema: { type: string, format: uuid }
     post:
       tags: [logbook]
       operationId: createLogbook
@@ -408,7 +428,11 @@ paths:
 
   /users/{userId}/logbook/pages:
     parameters:
-      - $ref: '#/components/parameters/userId'
+      - name: userId
+        in: path
+        required: true
+        description: Identifiant de l'utilisateur
+        schema: { type: string, format: uuid }
     get:
       tags: [logbook]
       operationId: listLogbookPages
@@ -487,8 +511,16 @@ paths:
 
   /users/{userId}/logbook/pages/{pageId}:
     parameters:
-      - $ref: '#/components/parameters/userId'
-      - $ref: '#/components/parameters/pageId'
+      - name: userId
+        in: path
+        required: true
+        description: Identifiant de l'utilisateur
+        schema: { type: string, format: uuid }
+      - name: pageId
+        in: path
+        required: true
+        description: Identifiant de la page du carnet
+        schema: { type: string, format: uuid }
     get:
       tags: [logbook]
       operationId: getLogbookPage
@@ -547,7 +579,11 @@ paths:
 
   /logbook-pages/{pageId}:
     parameters:
-      - $ref: '#/components/parameters/pageId'
+      - name: pageId
+        in: path
+        required: true
+        description: Identifiant de la page du carnet
+        schema: { type: string, format: uuid }
     patch:
       tags: [logbook]
       operationId: updateLogbookPageById
@@ -705,7 +741,11 @@ paths:
 
   /boats/{boatId}:
     parameters:
-      - $ref: '#/components/parameters/boatId'
+      - name: boatId
+        in: path
+        required: true
+        description: Identifiant du bateau
+        schema: { type: string, format: uuid }
     get:
       tags: [boats]
       operationId: getBoat
@@ -857,7 +897,11 @@ paths:
 
   /trips/{tripId}:
     parameters:
-      - $ref: '#/components/parameters/tripId'
+      - name: tripId
+        in: path
+        required: true
+        description: Identifiant de la sortie
+        schema: { type: string, format: uuid }
     get:
       tags: [trips]
       operationId: getTrip
@@ -1005,7 +1049,11 @@ paths:
 
   /bookings/{bookingId}:
     parameters:
-      - $ref: '#/components/parameters/bookingId'
+      - name: bookingId
+        in: path
+        required: true
+        description: Identifiant de la réservation
+        schema: { type: string, format: uuid }
     get:
       tags: [bookings]
       operationId: getBooking
@@ -1080,36 +1128,6 @@ components:
       description: Jeton d'accès obtenu via `POST /auth/login`
 
   parameters:
-    userId:
-      name: userId
-      in: path
-      required: true
-      description: Identifiant de l'utilisateur
-      schema: { type: string, format: uuid }
-    boatId:
-      name: boatId
-      in: path
-      required: true
-      description: Identifiant du bateau
-      schema: { type: string, format: uuid }
-    tripId:
-      name: tripId
-      in: path
-      required: true
-      description: Identifiant de la sortie
-      schema: { type: string, format: uuid }
-    bookingId:
-      name: bookingId
-      in: path
-      required: true
-      description: Identifiant de la réservation
-      schema: { type: string, format: uuid }
-    pageId:
-      name: pageId
-      in: path
-      required: true
-      description: Identifiant de la page du carnet
-      schema: { type: string, format: uuid }
     page:
       name: page
       in: query
