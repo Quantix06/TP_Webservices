@@ -16,7 +16,8 @@ Ce dépôt accueille les **Web Services** (API REST) de l'application, leur spé
 | [01 — Cahier des charges](docs/01-cahier-des-charges.md) | Contexte, diagramme de cas d'utilisation, exigences BF/BN interprétées, dictionnaire des données, conventions, endpoints, codes d'erreurs, identification des tâches |
 | [02 — Diagramme de classes](docs/02-diagrammes.md) | Relations entre les ressources (Mermaid) et règles métier portées par le modèle |
 | [03 — Répartition des tâches](docs/03-repartition-des-taches.md) | Rôles, affectation des tâches, planning |
-| [04 — Questions au client](docs/04-questions.md) | Points flous du sujet et hypothèses par défaut |
+| [04 — Questions au client](docs/04-questions.md) | Points flous du sujet, hypothèses et réponses du client |
+| [05 — Choix du framework](docs/05-choix-framework.md) ([PDF](docs/choix-framework.pdf)) | Évaluation de 5 frameworks, matrice de choix, justification du choix d'Effect |
 
 ## Livrables attendus
 
@@ -31,12 +32,12 @@ Ce dépôt accueille les **Web Services** (API REST) de l'application, leur spé
 .
 ├── docs/            # Conception (CDC, diagrammes, répartition, questions) + soutenance
 ├── openapi/         # Spécification OAS 3.2
-├── src/             # Code source de l'API (stack à définir)
+├── src/             # Code source de l'API (TypeScript + Effect)
 ├── tests/           # Tests unitaires, d'intégration, scénarios de recette, tests de charge
 └── docker-compose.yml
 ```
 
 ## Démarrage
 
-*À compléter une fois la stack technique choisie (cf. [décision D1](docs/01-cahier-des-charges.md#14-décisions-techniques-à-prendre-en-équipe)).*
+*À compléter* — stack retenue : **Effect** (TypeScript) + PostgreSQL, cf. [choix du framework](docs/05-choix-framework.md).
 L'API sera exposée en local sur `https://localhost:8443/api/v1`.

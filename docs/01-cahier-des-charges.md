@@ -482,8 +482,8 @@ Critères de recette globaux :
 
 | # | Décision | Proposition | Statut |
 |---|---|---|---|
-| D1 | Langage / framework | À choisir (ex. Node.js + NestJS/Fastify, Python + FastAPI, Java + Spring Boot) | ⏳ |
-| D2 | Base de données | PostgreSQL (+ PostGIS pour BF24) | ⏳ |
+| D1 | Langage / framework | **Effect** (TypeScript, `@effect/platform` HttpApi) — cf. [05-choix-framework.md](05-choix-framework.md) | ✅ |
+| D2 | Base de données | PostgreSQL (+ PostGIS pour BF24), via `@effect/sql-pg` | ⏳ |
 | D3 | Approche de spécification | Design-first (OAS écrite avant le code) | ⏳ |
 | D4 | Langue des identifiants | Anglais pour le code et l'API, français pour la documentation | ⏳ |
 | D5 | Stratégie Git | `main` protégée, branches `feature/<ID>-<sujet>`, PR + 1 relecture, Conventional Commits | ⏳ |
